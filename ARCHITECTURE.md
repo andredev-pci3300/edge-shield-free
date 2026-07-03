@@ -1,138 +1,121 @@
-# Architecture
+# Arquitetura
 
-## Goal
+## Visão geral
 
-CF-CloakFree demonstrates a free Cloudflare-native traffic filtering stack for ad campaign protection. The Worker evaluates each click at the edge, sends suspicious traffic to a Safe Page, and sends qualified traffic to an Offer Page.
-
-## Text Diagram
+Cada clique chega ao Worker na borda da Cloudflare. O Worker coleta metadados da requisição, consulta as listas do KV, calcula um score de risco e decide para onde redirecionar o visitante — tudo isso antes de qualquer resposta ao cliente.
 
 ```text
-Ad Click
-  |
-  v
-Cloudflare Worker /click
-  |
-  |-- request metadata: IP, country, colo, UA, referer, headers
-  |-- KV lookups: bad IPs, CIDRs, VPN/proxy/datacenter ranges, allowed countries
-  |-- scoring engine: deterministic weighted rules
-  |
-  +--> D1 visits audit log
-  |
-  +--> Safe Page      (/safe.html)      when risk >= safe threshold
-  |
-  +--> Challenge Page (/challenge.html) when risk is medium
-  |       |
-  |       `--> signed token + dwell wait -> /api/challenge/complete
-  |
-  `--> Offer Page     (/offer.html)     when risk < challenge threshold
-          |
-          `--> /api/event client dwell telemetry
-                    |
-                    `--> D1 client_events
+Clique de anúncio
+  │
+  ▼
+Worker /click  ──── metadados: IP, país, colo, UA, referer, headers
+  │            ──── KV: bad IPs, CIDRs, VPN/proxy/datacenter, países permitidos
+  │            ──── scoring: regras ponderadas determinísticas
+  │
+  ├──▶ D1 visits (log de auditoria)
+  │
+  ├──▶ Safe Page      /safe.html       risco alto
+  │
+  ├──▶ Challenge Page /challenge.html  risco médio
+  │        │
+  │        └──▶ token HMAC + dwell ──▶ /api/challenge/complete
+  │
+  └──▶ Offer Page     /offer.html      risco baixo
+           │
+           └──▶ /api/event  (telemetria de dwell)
+                    │
+                    └──▶ D1 client_events
 ```
 
-## Components
+## Componentes
 
-### Worker Router
+### Worker Router (`src/index.js`)
 
-`src/index.js` is the edge entrypoint. It handles health checks, authenticated stats, client events, challenge completion, click routing, and static asset fallback. Errors intentionally fail closed to the Safe Page.
+Ponto de entrada da borda. Despacha health check, stats autenticado, eventos de cliente, conclusão de challenge, roteamento de cliques e fallback para assets estáticos. Erros sempre fecham para a Safe Page.
 
-### Scoring Engine
+### Motor de Scoring (`src/rules/scoring.js`)
 
-`src/rules/scoring.js` assigns a risk score using:
+Atribui um score numérico com base em:
 
-- exact and CIDR IP intelligence matches;
-- VPN, proxy, and datacenter ranges;
-- Cloudflare country metadata;
-- user-agent quality and automation patterns;
-- browser request headers;
-- ad click signals such as `gclid`, `fbclid`, `ttclid`, and major ad referers.
+- match exato de IP e CIDR em listas de IPs ruins, VPNs, proxies e datacenters
+- metadados de país fornecidos pelo Cloudflare
+- qualidade do user-agent e padrões de automação
+- presença de headers de browser (`accept-language`, `sec-fetch-site`)
+- sinais de clique pago (`gclid`, `fbclid`, `ttclid`, referers de redes de anúncios)
 
-The score thresholds are configured through `CHALLENGE_THRESHOLD` and `RISK_THRESHOLD`.
+Os thresholds `CHALLENGE_THRESHOLD` e `RISK_THRESHOLD` são configuráveis via variáveis de ambiente.
 
 ### KV Intelligence Store
 
-KV stores compact JSON arrays:
+Arrays JSON compactos indexados por chave:
 
-- `bad_ips`
-- `bad_cidrs`
-- `vpn_cidrs`
-- `proxy_cidrs`
-- `datacenter_cidrs`
-- `allowed_countries`
+| Chave | Conteúdo |
+|-------|----------|
+| `bad_ips` | IPs individuais bloqueados |
+| `bad_cidrs` | Ranges de reputação ruim |
+| `vpn_cidrs` | Ranges de VPN conhecidos |
+| `proxy_cidrs` | Ranges de proxy e Tor |
+| `datacenter_cidrs` | ASNs e ranges de datacenter |
+| `allowed_countries` | Países permitidos (lista branca) |
 
-In production, a scheduled ingestion job should fetch public lists, normalize IPv4/IPv6 ranges, deduplicate entries, and write compact shards to KV.
-
-The included `scripts/update-lists.mjs` uses only free public sources that do not require login or API keys. Account-based sources such as MaxMind GeoLite2 can be added later after accepting their license terms.
+O script `scripts/update-lists.mjs` popula essas chaves a partir de fontes públicas gratuitas. Para volumes maiores, o caminho natural é sharding por prefixo de IP.
 
 ### D1 Audit Store
 
-D1 stores decisions and client events. IP addresses are hashed before persistence. The schema is intentionally small enough to understand during a portfolio review while still showing operational thinking.
+Duas tabelas simples: `visits` (uma linha por clique avaliado) e `client_events` (eventos de dwell do browser). IPs são hasheados com HMAC-SHA256 antes de qualquer escrita — o IP bruto nunca toca o banco.
 
-### Challenge Flow
+### Fluxo de Challenge
 
-Medium-risk traffic receives a short-lived HMAC-signed token and lands on `/challenge.html`. After the configured dwell time, the browser calls `/api/challenge/complete`. Valid tokens are redirected to the Offer Page; invalid or expired tokens fail closed to the Safe Page.
+Tráfego de risco médio recebe um token HMAC-SHA256 de curta duração (5 min) e cai em `/challenge.html`. Após o tempo de dwell configurado, o browser chama `/api/challenge/complete`. Token válido → Offer Page. Token inválido ou expirado → Safe Page.
 
 ### Admin Analytics
 
-`/api/stats` requires `Authorization: Bearer <ADMIN_TOKEN>`. `/admin.html` is a static dashboard that asks for the token client-side and renders recent D1 audit rows.
+`GET /api/stats` exige `Authorization: Bearer <ADMIN_TOKEN>`. A página `/admin.html` pede o token no client-side e renderiza os últimos registros do D1 — decisões por tipo, score médio e visitas recentes.
 
-### Pages / Static Assets
+### Assets Estáticos
 
-The static pages under `public/` are served through the Worker asset binding. This keeps the stack deployable as one Worker while still demonstrating Pages-style static delivery.
+As páginas em `public/` são servidas pelo binding de assets do Worker. O stack fica deployável como um único Worker mantendo a entrega estática no estilo Pages.
 
-## Deployment Steps
+## Deploy
 
-1. Install dependencies.
+```bash
+# 1. Dependências
+npm install
 
-   ```bash
-   npm install
-   ```
+# 2. Criar recursos na Cloudflare
+npx wrangler d1 create cf_cloakfree
+npx wrangler kv namespace create FILTER_KV
+npx wrangler kv namespace create FILTER_KV --preview
 
-2. Create Cloudflare resources.
+# 3. Atualizar wrangler.toml com os IDs gerados
 
-   ```bash
-   npx wrangler d1 create cf_cloakfree
-   npx wrangler kv namespace create FILTER_KV
-   npx wrangler kv namespace create FILTER_KV --preview
-   ```
+# 4. Aplicar migrations e seed inicial
+npm run d1:migrate:remote
+npm run kv:seed:remote
 
-3. Update `wrangler.toml` with the generated IDs.
+# 5. Definir segredos (obrigatório antes do primeiro deploy)
+npx wrangler secret put IP_HASH_SALT
+npx wrangler secret put ADMIN_TOKEN
+npx wrangler secret put CHALLENGE_SECRET
 
-4. Apply D1 migrations.
+# 6. Deploy
+npm run deploy
+```
 
-   ```bash
-   npm run d1:migrate:remote
-   ```
+## Decisões de design
 
-5. Seed starter KV values.
+**Por que Worker-only em vez de Pages Functions?**
+A lógica de filtragem fica mais portável e inspecionável num Worker dedicado. Pages Functions funcionariam, mas amarrariam o roteamento ao deploy de frontend.
 
-   ```bash
-   npm run kv:seed:remote
-   ```
+**Por que D1 em vez de KV para auditoria?**
+Queries analíticas como "últimas 25 visitas ordenadas por data" são naturais em SQL. KV não tem índices.
 
-6. Add a hashing secret.
+**Por que não uma arquitetura de dois Workers?**
+Separar um Worker público de um Worker de admin/ingestão faz sentido em produção, mas adiciona surface de configuração desnecessária para um portfolio.
 
-   ```bash
-   npx wrangler secret put IP_HASH_SALT
-   npx wrangler secret put ADMIN_TOKEN
-   npx wrangler secret put CHALLENGE_SECRET
-   ```
+## Melhorias futuras
 
-7. Deploy.
-
-   ```bash
-   npm run deploy
-   ```
-
-## Security and Ethics
-
-This project is framed as traffic filtering and campaign protection. Do not use it to violate ad platform policies, hide prohibited offers, or mislead reviewers. For legitimate use, document what is filtered, keep allow/block logic auditable, and provide a neutral Safe Page that does not impersonate another service.
-
-## 2026 Improvement Path
-
-- Add a scheduled ingestion Worker for public list updates.
-- Store large list shards by prefix in KV to reduce read size and latency.
-- Add role-based admin access for `/api/stats`.
-- Add Miniflare/Vitest tests for scoring and routing behavior.
-- Add richer dashboard views for daily decisions, top countries, and rule hit rates.
+- Cron Trigger para atualizar listas automaticamente sem intervenção manual
+- Sharding de listas grandes no KV por prefixo (`bad_cidrs:10.`, `bad_cidrs:192.` etc.)
+- Testes de integração com Miniflare/Vitest cobrindo roteamento e scoring
+- Dashboard com série temporal de decisões, top países e hit rate por regra

@@ -13,7 +13,7 @@ export default {
 
     try {
       if (url.pathname === "/api/health") {
-        return json({ ok: true, app: config.appName, now: new Date().toISOString() });
+        return json({ ok: true });
       }
 
       if (url.pathname === "/api/stats") {

@@ -1,20 +1,19 @@
-# Ethics and Acceptable Use
+# Ética e Uso Aceitável
 
-CF-CloakFree is a portfolio implementation of edge traffic filtering. It is intended for legitimate anti-fraud, bot reduction, campaign quality analysis, and security learning.
+CF-CloakFree é uma implementação de filtro de tráfego de borda para fins educacionais e de portfolio. O escopo legítimo inclui redução de fraude, proteção contra bots, análise de qualidade de tráfego pago e aprendizado de arquitetura serverless.
 
-Do not use this project to:
+**Usos que este projeto não deve suportar:**
 
-- mislead ad platform reviewers;
-- hide prohibited products or claims;
-- evade platform policies;
-- fingerprint users beyond what is necessary for security;
-- store raw IP addresses or sensitive identifiers without a lawful basis.
+- enganar revisores de plataformas de anúncios
+- ocultar produtos, claims ou práticas proibidas
+- contornar políticas de plataforma
+- coletar ou armazenar identificadores pessoais além do mínimo necessário para segurança
 
-Recommended legitimate uses:
+**Usos legítimos para os quais ele foi desenhado:**
 
-- route obvious bot, proxy, datacenter, or test traffic to a neutral Safe Page;
-- protect landing pages from scraping and automated abuse;
-- measure ad click quality by region, user-agent class, and behavioral signals;
-- document all filtering rules so a client or reviewer can audit them.
+- redirecionar bots, proxies, datacenters e tráfego de teste para uma página neutra
+- proteger landing pages contra scraping e abuso automatizado
+- medir qualidade de cliques por região, tipo de agente e sinais comportamentais
+- manter regras de filtragem auditáveis por clientes ou revisores
 
-Production deployments should include clear data retention limits, authenticated admin access, documented list sources, and a legal/compliance review for the target market.
+Deployments em produção devem incluir limites de retenção de dados, acesso administrativo autenticado, fontes de listas documentadas e revisão legal para o mercado-alvo.

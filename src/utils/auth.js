@@ -2,7 +2,7 @@ function toBytes(value) {
   return new TextEncoder().encode(value);
 }
 
-async function timingSafeEqual(left, right) {
+export async function timingSafeEqual(left, right) {
   const leftBytes = toBytes(left);
   const rightBytes = toBytes(right);
   if (leftBytes.length !== rightBytes.length) return false;

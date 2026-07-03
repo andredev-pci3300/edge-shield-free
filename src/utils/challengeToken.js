@@ -1,3 +1,5 @@
+import { timingSafeEqual } from "./auth.js";
+
 function base64Url(buffer) {
   const bytes = buffer instanceof ArrayBuffer ? new Uint8Array(buffer) : new TextEncoder().encode(buffer);
   let binary = "";
@@ -6,9 +8,10 @@ function base64Url(buffer) {
 }
 
 async function sign(value, secret) {
+  if (!secret) throw new Error("CHALLENGE_SECRET is required but not configured.");
   const key = await crypto.subtle.importKey(
     "raw",
-    new TextEncoder().encode(secret || "cf-cloakfree-demo"),
+    new TextEncoder().encode(secret),
     { name: "HMAC", hash: "SHA-256" },
     false,
     ["sign"]
@@ -19,7 +22,7 @@ async function sign(value, secret) {
 export async function createChallengeToken(visitId, env) {
   const expiresAt = Date.now() + 5 * 60 * 1000;
   const payload = `${visitId}.${expiresAt}`;
-  return `${payload}.${await sign(payload, env.CHALLENGE_SECRET || env.IP_HASH_SALT)}`;
+  return `${payload}.${await sign(payload, env.CHALLENGE_SECRET)}`;
 }
 
 export async function verifyChallengeToken(token, env) {
@@ -28,6 +31,7 @@ export async function verifyChallengeToken(token, env) {
   const [visitId, expiresAtText, signature] = parts;
   if (Date.now() > Number(expiresAtText)) return null;
   const payload = `${visitId}.${expiresAtText}`;
-  const expected = await sign(payload, env.CHALLENGE_SECRET || env.IP_HASH_SALT);
-  return signature === expected ? { visitId } : null;
+  const expected = await sign(payload, env.CHALLENGE_SECRET);
+  const valid = await timingSafeEqual(signature, expected);
+  return valid ? { visitId } : null;
 }
