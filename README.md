@@ -1,4 +1,4 @@
-# CF-CloakFree
+# Edge Shield Free
 
 Um filtro de tráfego serverless rodando inteiramente no free tier da Cloudflare — Workers, Pages assets, D1 e KV. Cada clique é avaliado na borda: tráfego legítimo segue para a landing page, tráfego suspeito vai para uma página segura, e casos intermediários passam por um challenge antes de continuar.
 
