@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Checking Session</title>
+    <link rel="stylesheet" href="/styles.css">
+  </head>
+  <body data-page="challenge">
+    <main class="shell challenge">
+      <section class="panel">
+        <p class="eyebrow">Verification Route</p>
+        <h1>Checking Session</h1>
+        <p class="lead">This visit needs a lightweight browser verification before continuing.</p>
+        <div class="progress" aria-hidden="true"><span id="progressBar"></span></div>
+        <div class="metric-grid">
+          <span>Status</span><strong id="challengeState">Waiting</strong>
+          <span>Minimum dwell</span><strong id="waitState">-</strong>
+          <span>Next route</span><strong>Offer</strong>
+        </div>
+      </section>
+    </main>
+    <script src="/challenge.js" defer></script>
+    <script src="/tracker.js" defer></script>
+  </body>
+</html>

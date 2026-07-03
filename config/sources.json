@@ -1,0 +1,49 @@
+{
+  "notes": [
+    "This project intentionally stores compact normalized CIDR/list data in KV.",
+    "Use only sources whose license allows your use case.",
+    "The automatic updater uses only free public sources that do not require login or API keys.",
+    "Large commercial-grade IP intelligence is outside the free-only constraint; keep this as a portfolio-quality filter, not an evasion guarantee."
+  ],
+  "suggestedSources": [
+    {
+      "name": "josephryan/bad-ip-list",
+      "url": "https://github.com/josephryan/bad-ip-list",
+      "type": "bad-ip",
+      "automaticUpdater": false,
+      "reason": "Useful source to inspect, but file formats can vary. Add a parser when selecting a stable raw file."
+    },
+    {
+      "name": "FireHOL blocklists",
+      "url": "https://github.com/firehol/blocklist-ipsets",
+      "type": "bad-ip/datacenter/proxy",
+      "automaticUpdater": true
+    },
+    {
+      "name": "stamparm/ipsum",
+      "url": "https://github.com/stamparm/ipsum",
+      "type": "bad-ip reputation",
+      "automaticUpdater": true
+    },
+    {
+      "name": "Tor Project exit addresses",
+      "url": "https://check.torproject.org/torbulkexitlist",
+      "type": "tor-exit",
+      "automaticUpdater": true
+    },
+    {
+      "name": "IP2Location free proxy database",
+      "url": "https://www.ip2location.com/free-database",
+      "type": "proxy/vpn",
+      "automaticUpdater": false,
+      "reason": "Free, but database download flow may require license acceptance or manual handling."
+    },
+    {
+      "name": "MaxMind GeoLite2",
+      "url": "https://www.maxmind.com/en/geoip-databases",
+      "type": "geo/asn enrichment",
+      "automaticUpdater": false,
+      "reason": "Requires account/license acceptance."
+    }
+  ]
+}

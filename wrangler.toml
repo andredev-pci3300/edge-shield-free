@@ -1,0 +1,35 @@
+name = "cf-cloakfree"
+main = "src/index.js"
+compatibility_date = "2026-07-03"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+
+[observability]
+enabled = true
+head_sampling_rate = 1
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+
+[[kv_namespaces]]
+binding = "FILTER_KV"
+id = "REPLACE_WITH_PRODUCTION_KV_ID"
+preview_id = "REPLACE_WITH_PREVIEW_KV_ID"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "cf_cloakfree"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+preview_database_id = "cf_cloakfree_preview"
+
+[vars]
+APP_NAME = "CF-CloakFree"
+OFFER_PATH = "/offer.html"
+SAFE_PATH = "/safe.html"
+CHALLENGE_PATH = "/challenge.html"
+MIN_DWELL_MS = "1800"
+CHALLENGE_THRESHOLD = "35"
+RISK_THRESHOLD = "65"
+DEBUG_DECISIONS = "false"
